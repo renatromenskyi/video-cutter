@@ -1,0 +1,2998 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Video Cutter — Нарезка видео в браузере</title>
+
+  <!-- Шрифт Inter — современный, читаемый, используется в топовых продуктах -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <style>
+    /* ════════════════════════════════════════════════════════════
+       CSS-ПЕРЕМЕННЫЕ
+       Все цвета, радиусы и переходы заданы здесь.
+       Чтобы перекрасить весь сайт — достаточно изменить эту секцию.
+       ════════════════════════════════════════════════════════════ */
+    :root {
+      /* Фоны: от самого тёмного к более светлому */
+      --bg-base:        #0c0c0e;
+      --bg-surface:     #18181b;
+      --bg-elevated:    #27272a;
+
+      /* Рамки */
+      --border-subtle:  #2e2e35;
+      --border-focus:   #3d7eff;
+
+      /* Основной акцентный цвет — электрический синий */
+      --accent:         #3d7eff;
+      --accent-hover:   #5590ff;
+      --accent-dim:     rgba(61, 126, 255, 0.10);
+
+      /* Текст */
+      --text-primary:   #ececec;
+      --text-secondary: #71717a;
+      --text-disabled:  #3f3f46;
+
+      /* Статусы */
+      --success:        #22c55e;
+      --success-dark:   #16a34a;
+      --warning-bg:     rgba(234, 179, 8, 0.08);
+      --warning-border: rgba(234, 179, 8, 0.25);
+      --warning-text:   #ca8a04;
+
+      /* Слайдер */
+      --track-bg:       #2e2e35;
+      --track-active:   #3d7eff;
+
+      /* Скруглення */
+      --radius-sm:   6px;
+      --radius-md:   10px;
+      --radius-lg:   16px;
+      --radius-xl:   20px;
+      --radius-pill: 999px;
+
+      /* Анимации */
+      --ease: 150ms ease;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       СБРОС СТАНДАРТНЫХ СТИЛЕЙ БРАУЗЕРА
+       Разные браузеры добавляют разные отступы по умолчанию.
+       Убираем их, чтобы всё выглядело одинаково везде.
+       ════════════════════════════════════════════════════════════ */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       БАЗОВЫЕ СТИЛИ СТРАНИЦЫ
+       ════════════════════════════════════════════════════════════ */
+    html { height: 100%; }
+
+    body {
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      font-size: 14px;
+      line-height: 1.6;
+      min-height: 100vh;
+      /* Тонкий паттерн точек на фоне для глубины */
+      background-image: radial-gradient(circle, #ffffff08 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       ГЛАВНАЯ ОБЁРТКА
+       Ограничивает ширину контента и центрирует его по горизонтали.
+       padding-bottom: 80px — чтобы контент не прижимался к низу.
+       ════════════════════════════════════════════════════════════ */
+    .app-wrapper {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 48px 20px 80px;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       ШАПКА ПРИЛОЖЕНИЯ
+       ════════════════════════════════════════════════════════════ */
+    .app-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 44px;
+    }
+
+    /* Иконка-логотип с градиентом */
+    .app-logo {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, #3d7eff, #8b5cf6);
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 0 20px rgba(61, 126, 255, 0.3);
+    }
+
+    .app-logo svg {
+      width: 22px;
+      height: 22px;
+    }
+
+    .app-title {
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.4px;
+      color: var(--text-primary);
+    }
+
+    .app-subtitle {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       ЗОНА ЗАГРУЗКИ (DRAG & DROP)
+       Пользователь видит её при запуске.
+       Пропадает после выбора файла.
+       ════════════════════════════════════════════════════════════ */
+    #upload-zone {
+      border: 2px dashed var(--border-subtle);
+      border-radius: var(--radius-xl);
+      padding: 72px 40px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color var(--ease), background var(--ease), transform var(--ease);
+      user-select: none;
+      -webkit-user-select: none;
+      position: relative;
+    }
+
+    /* Состояние при наведении или перетаскивании файла */
+    #upload-zone:hover,
+    #upload-zone.drag-over {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+    }
+
+    #upload-zone.drag-over {
+      border-style: solid;
+      transform: scale(1.005);
+    }
+
+    .upload-icon {
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: center;
+      color: var(--text-secondary);
+      transition: color var(--ease), transform var(--ease);
+    }
+
+    #upload-zone:hover .upload-icon,
+    #upload-zone.drag-over .upload-icon {
+      color: var(--accent);
+      transform: translateY(-3px);
+    }
+
+    .upload-icon svg {
+      width: 52px;
+      height: 52px;
+    }
+
+    .upload-primary {
+      font-size: 20px;
+      font-weight: 500;
+      margin-bottom: 6px;
+    }
+
+    .upload-or {
+      color: var(--text-secondary);
+      margin-bottom: 20px;
+      font-size: 13px;
+    }
+
+    .upload-hint {
+      font-size: 12px;
+      color: var(--text-disabled);
+      margin-top: 18px;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       КНОПКИ
+       ════════════════════════════════════════════════════════════ */
+
+    /* Основная синяя кнопка */
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 22px;
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: var(--radius-pill);
+      font-size: 14px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background var(--ease), transform var(--ease), opacity var(--ease);
+      white-space: nowrap;
+    }
+
+    .btn-primary:hover  { background: var(--accent-hover); }
+    .btn-primary:active { transform: scale(0.97); }
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Зелёная кнопка скачивания */
+    .btn-success {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 22px;
+      background: var(--success);
+      color: white;
+      border: none;
+      border-radius: var(--radius-pill);
+      font-size: 14px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background var(--ease), transform var(--ease);
+      white-space: nowrap;
+    }
+
+    .btn-success:hover  { background: var(--success-dark); }
+    .btn-success:active { transform: scale(0.97); }
+
+    /* Призрачная кнопка (рамка без заливки) */
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+      font-size: 13px;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all var(--ease);
+      white-space: nowrap;
+    }
+
+    .btn-ghost:hover {
+      color: var(--text-primary);
+      border-color: var(--border-focus);
+      background: var(--bg-elevated);
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       ПРЕДУПРЕЖДЕНИЕ О БОЛЬШОМ ФАЙЛЕ
+       Показывается когда файл > 500 МБ.
+       display: none по умолчанию, class="visible" показывает его.
+       ════════════════════════════════════════════════════════════ */
+    #size-warning {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--warning-bg);
+      border: 1px solid var(--warning-border);
+      border-radius: var(--radius-md);
+      color: var(--warning-text);
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+
+    #size-warning.visible { display: flex; }
+
+    /* ════════════════════════════════════════════════════════════
+       СЕКЦИЯ РЕДАКТОРА
+       Скрыта до загрузки файла. Показывается через JS.
+       ════════════════════════════════════════════════════════════ */
+    #editor {
+      display: none;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    #editor.visible { display: flex; }
+
+    /* Строка с именем файла и кнопкой смены */
+    .file-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .file-name {
+      font-size: 13px;
+      color: var(--text-secondary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .file-name strong {
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       ВИДЕОПЛЕЕР
+       aspect-ratio: 16/9 — стандартное соотношение сторон видео.
+       Если видео другого формата (9:16, 4:3) — object-fit: contain
+       добавит отступы, чтобы видео не обрезалось.
+       ════════════════════════════════════════════════════════════ */
+    .video-container {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    #preview {
+      width: 100%;
+      height: 100%;
+      object-fit: contain; /* не обрезаем видео — показываем целиком */
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       БЛОК ТАЙМЛАЙНА (слайдер + кнопки быстрого выбора)
+       ════════════════════════════════════════════════════════════ */
+    .timeline-section {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      padding: 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Метки времени над слайдером */
+    .time-labels {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Бейдж с временем — моноширинный шрифт для ровных колонок цифр */
+    .time-badge {
+      font-family: ui-monospace, 'JetBrains Mono', 'Courier New', monospace;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 4px 10px;
+      background: var(--bg-elevated);
+      border-radius: var(--radius-sm);
+      letter-spacing: 0.5px;
+    }
+
+    .time-badge.start { color: var(--accent); }
+    .time-badge.end   { color: #a78bfa; } /* фиолетовый для конца */
+
+    .time-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .time-duration {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       ДВОЙНОЙ СЛАЙДЕР (два ползунка на одном треке)
+
+       Принцип работы:
+       1. Два <input type="range"> расположены один над другим (position: absolute)
+       2. Визуальный трек — отдельный div с серым фоном
+       3. Цветная полоска выделения (.range-fill) — ещё один div,
+          чья позиция пересчитывается в JS при каждом движении ползунка
+       4. pointer-events: none убирает клики со всего input,
+          кроме самого ползунка (thumb), где pointer-events: all
+       ════════════════════════════════════════════════════════════ */
+
+    .dual-range-wrapper {
+      position: relative;
+      height: 40px; /* высота достаточная для удобного захвата ползунков */
+      display: flex;
+      align-items: center;
+    }
+
+    /* Серый фон-трек: полная ширина */
+    .range-track {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: var(--track-bg);
+      border-radius: var(--radius-pill);
+      pointer-events: none;
+    }
+
+    /* Синяя полоска между ползунками.
+       left и width задаются динамически из JS */
+    .range-fill {
+      position: absolute;
+      height: 4px;
+      background: linear-gradient(90deg, var(--accent), #8b5cf6);
+      border-radius: var(--radius-pill);
+      pointer-events: none;
+    }
+
+    /* Общие стили для обоих слайдеров */
+    .dual-range {
+      position: absolute;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      appearance: none;
+      -webkit-appearance: none;
+      background: transparent; /* прозрачный фон — видна цветная полоска под ним */
+      pointer-events: none;    /* клики проходят сквозь, кроме ползунка ниже */
+      outline: none;
+    }
+
+    /* Ползунок для Chrome, Safari, Edge (WebKit-движки) */
+    .dual-range::-webkit-slider-thumb {
+      pointer-events: all;     /* только ползунок перехватывает клики */
+      -webkit-appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: white;
+      border: 2.5px solid var(--accent);
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+      cursor: ew-resize;
+      transition: transform 100ms ease, box-shadow 100ms ease, border-color 100ms ease;
+    }
+
+    .dual-range:hover::-webkit-slider-thumb {
+      transform: scale(1.2);
+      box-shadow: 0 0 0 6px rgba(61, 126, 255, 0.15);
+    }
+
+    /* Ползунок для Firefox */
+    .dual-range::-moz-range-thumb {
+      pointer-events: all;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: white;
+      border: 2.5px solid var(--accent);
+      cursor: ew-resize;
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       КНОПКИ БЫСТРОГО ВЫБОРА ДЛИНЫ КЛИПА
+       ════════════════════════════════════════════════════════════ */
+    .quick-select-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .quick-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-right: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Каждая кнопка быстрого выбора */
+    .btn-quick {
+      padding: 5px 13px;
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+      font-size: 12px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all var(--ease);
+      white-space: nowrap;
+    }
+
+    .btn-quick:hover {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: var(--accent-dim);
+    }
+
+    /* Активная (выбранная) кнопка */
+    .btn-quick.active {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: var(--accent-dim);
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       ИНФОРМАЦИЯ О ВЫБРАННОМ ФРАГМЕНТЕ
+       ════════════════════════════════════════════════════════════ */
+    .clip-info {
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-secondary);
+      padding: 12px 20px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+    }
+
+    .clip-info .hl {
+      color: var(--text-primary);
+      font-weight: 500;
+      font-family: ui-monospace, monospace;
+      letter-spacing: 0.3px;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       ПАНЕЛЬ КНОПОК ДЕЙСТВИЙ (нарезка / скачивание)
+       ════════════════════════════════════════════════════════════ */
+    .action-bar {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 12px;
+    }
+
+    /* Кнопка скачивания: скрыта до завершения нарезки */
+    #btn-download { display: none; }
+    #btn-download.visible { display: inline-flex; }
+
+    /* ════════════════════════════════════════════════════════════
+       ОВЕРЛЕЙ ПРОГРЕССА
+
+       Отображается поверх всего контента во время работы ffmpeg.
+       backdrop-filter: blur создаёт эффект матового стекла.
+       position: fixed — зафиксирован относительно окна браузера.
+       ════════════════════════════════════════════════════════════ */
+    #progress-overlay {
+      display: none;
+      position: fixed;
+      inset: 0; /* left:0; top:0; right:0; bottom:0 — сокращение */
+      background: rgba(0, 0, 0, 0.70);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      z-index: 9999;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #progress-overlay.visible { display: flex; }
+
+    .progress-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      padding: 36px 44px;
+      min-width: 340px;
+      max-width: 460px;
+      text-align: center;
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Анимированный логотип в оверлее */
+    .progress-logo {
+      width: 44px;
+      height: 44px;
+      background: linear-gradient(135deg, #3d7eff, #8b5cf6);
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 18px;
+      animation: pulse 2s ease infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(61, 126, 255, 0.4); }
+      50%       { box-shadow: 0 0 0 12px rgba(61, 126, 255, 0); }
+    }
+
+    .progress-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .progress-label {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 22px;
+      min-height: 20px;
+    }
+
+    /* Трек прогресс-бара */
+    .progress-bar-track {
+      position: relative;
+      height: 4px;
+      background: var(--track-bg);
+      border-radius: var(--radius-pill);
+      overflow: hidden;
+    }
+
+    /* Заполнение прогресс-бара (ширина меняется через JS) */
+    .progress-bar-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), #8b5cf6);
+      border-radius: var(--radius-pill);
+      transition: width 200ms ease;
+      width: 0%;
+    }
+
+    /* Анимация для неопределённого прогресса:
+       полоска движется слева направо в цикле */
+    @keyframes indeterminate {
+      0%   { transform: translateX(-100%); }
+      100% { transform: translateX(400%); }
+    }
+
+    .progress-bar-fill.indeterminate {
+      width: 30% !important;
+      animation: indeterminate 1.3s ease infinite;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       ТОНКИЙ СКРОЛЛБАР ДЛЯ WEBKIT
+       ════════════════════════════════════════════════════════════ */
+    ::-webkit-scrollbar       { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-subtle); border-radius: 3px; }
+
+    /* ════════════════════════════════════════════════════════════
+       ШРИФТ ДЛЯ СУБТИТРОВ (локальный файл, не CDN)
+       Загружается с нашего Python-сервера из папки fonts/
+       ════════════════════════════════════════════════════════════ */
+    @font-face {
+      font-family: 'BebasNeue';
+      src: url('fonts/BebasNeue-Regular.ttf') format('truetype');
+      font-weight: normal; font-style: normal;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       ОВЕРЛЕЙ СУБТИТРОВ НА ВИДЕО
+       Позиционирован абсолютно внутри .video-container (у него уже
+       стоит position:relative). pointer-events:none позволяет кликать
+       по нативным контролам плеера сквозь оверлей.
+       ════════════════════════════════════════════════════════════ */
+    #subtitle-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      justify-content: center;
+      padding: 12px 6%;
+    }
+    /* Три варианта вертикальной позиции субтитра */
+    #subtitle-overlay.pos-bottom { align-items: flex-end;   padding-bottom: 58px; }
+    #subtitle-overlay.pos-center { align-items: center;                           }
+    #subtitle-overlay.pos-top    { align-items: flex-start; padding-top:    14px; }
+
+    /* Текстовый блок субтитра в оверлее.
+       -webkit-text-stroke + paint-order: stroke fill — обводка под заливкой */
+    .sub-text-display {
+      display: inline-block;
+      max-width: 92%;
+      text-align: center;
+      line-height: 1.25;
+      word-break: break-word;
+      white-space: pre-wrap;
+      font-size: 36px;
+      color: #fff;
+      font-family: 'Roboto', 'Inter', sans-serif;
+      font-weight: 400;
+      paint-order: stroke fill;
+      -webkit-text-stroke: 2px #000;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       КНОПКА РАСКРЫТИЯ ПАНЕЛИ СУБТИТРОВ
+       ════════════════════════════════════════════════════════════ */
+    .sub-toggle-row { display: flex; }
+
+    #btn-sub-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 16px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all var(--ease);
+    }
+    #btn-sub-toggle:hover             { color: var(--accent); border-color: var(--accent); background: var(--accent-dim); }
+    #btn-sub-toggle.active            { color: var(--accent); border-color: var(--accent); background: var(--accent-dim); }
+    #btn-sub-toggle .sub-chevron      { transition: transform 200ms ease; }
+    #btn-sub-toggle.active .sub-chevron { transform: rotate(180deg); }
+
+    /* ════════════════════════════════════════════════════════════
+       ПАНЕЛЬ СУБТИТРОВ (скрыта по умолчанию)
+       ════════════════════════════════════════════════════════════ */
+    .subtitle-section {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      padding: 20px 22px;
+      display: none;
+    }
+    .subtitle-section.visible { display: block; }
+
+    /* Двухколоночная раскладка: список слева, стили справа */
+    .sub-panel {
+      display: grid;
+      grid-template-columns: 1fr 240px;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 620px) {
+      .sub-panel { grid-template-columns: 1fr; }
+    }
+
+    /* ── Заголовок левой колонки ── */
+    .sub-list-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .sub-list-title { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+
+    #btn-add-sub {
+      padding: 4px 12px;
+      background: var(--accent-dim);
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      border-radius: var(--radius-pill);
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all var(--ease);
+    }
+    #btn-add-sub:hover { background: var(--accent); color: #fff; }
+
+    /* Список строк субтитров */
+    .subtitle-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 300px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .sub-empty-hint {
+      color: var(--text-disabled);
+      font-size: 12px;
+      text-align: center;
+      padding: 22px 0;
+      font-style: italic;
+    }
+
+    /* Одна строка субтитра */
+    .sub-entry {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 9px 11px;
+      transition: border-color var(--ease);
+    }
+    .sub-entry:focus-within { border-color: var(--accent); }
+
+    .sub-text-input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      font-size: 13px;
+      font-family: inherit;
+      resize: vertical;
+      outline: none;
+      line-height: 1.5;
+      min-height: 38px;
+    }
+    .sub-text-input::placeholder { color: var(--text-disabled); }
+
+    .sub-time-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 6px;
+    }
+    .sub-time-input {
+      width: 60px;
+      padding: 3px 6px;
+      background: var(--bg-base);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-family: ui-monospace, monospace;
+      text-align: center;
+      outline: none;
+      transition: border-color var(--ease);
+    }
+    .sub-time-input:focus { border-color: var(--accent); }
+    .sub-time-arrow { color: var(--text-disabled); font-size: 11px; }
+
+    .sub-btn-now {
+      padding: 3px 7px;
+      background: var(--bg-base);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+      font-size: 11px;
+      cursor: pointer;
+      transition: all var(--ease);
+      white-space: nowrap;
+    }
+    .sub-btn-now:hover { border-color: var(--accent); color: var(--accent); }
+
+    .sub-delete {
+      margin-left: auto;
+      width: 22px;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      color: var(--text-disabled);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all var(--ease);
+      flex-shrink: 0;
+    }
+    .sub-delete:hover { border-color: #ef4444; color: #ef4444; background: rgba(239,68,68,0.08); }
+
+    /* ── Правая колонка: панель стилей ── */
+    .sub-style-panel {
+      background: var(--bg-elevated);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .sub-style-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      padding-bottom: 7px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .sub-label {
+      font-size: 10px;
+      color: var(--text-secondary);
+      font-weight: 600;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      margin-bottom: 3px;
+      display: block;
+    }
+    .sub-select {
+      width: 100%;
+      padding: 5px 8px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-family: inherit;
+      outline: none;
+      cursor: pointer;
+    }
+    .sub-select:focus { border-color: var(--accent); }
+
+    .sub-range {
+      width: 100%;
+      height: 3px;
+      appearance: none;
+      background: var(--track-bg);
+      border-radius: var(--radius-pill);
+      outline: none;
+      cursor: pointer;
+    }
+    .sub-range::-webkit-slider-thumb {
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-dim);
+    }
+
+    /* Две цветовых кнопки рядом */
+    .sub-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .sub-color-wrap { display: flex; flex-direction: column; gap: 3px; }
+    .sub-color-input {
+      width: 100%;
+      height: 28px;
+      padding: 2px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+    }
+
+    /* Кнопки позиции: три кнопки в ряд */
+    .sub-pos-btns { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3px; }
+    .sub-pos-btn {
+      padding: 4px 2px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+      font-size: 10px;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all var(--ease);
+      text-align: center;
+    }
+    .sub-pos-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .sub-pos-btn.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+
+    /* Строка скорости (скрыта если анимация = instant) */
+    #sub-speed-row { display: none; }
+    #sub-speed-row.visible { display: block; }
+
+    /* ════════════════════════════════════════════════════════════
+       СЕКЦИЯ WHISPER — автоматическое распознавание речи
+       ════════════════════════════════════════════════════════════ */
+
+    /* Отдельный блок над списком субтитров, с разделителем снизу */
+    .whisper-section {
+      margin-bottom: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .whisper-header {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .whisper-header svg { flex-shrink: 0; color: var(--accent); }
+
+    /* Строка: поле ввода ключа + кнопка */
+    .whisper-key-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 7px;
+    }
+
+    /* Поле для API-ключа: тип password — ключ скрыт точками */
+    .whisper-api-input {
+      flex: 1;
+      min-width: 0;
+      padding: 7px 11px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-family: ui-monospace, monospace;
+      outline: none;
+      transition: border-color var(--ease);
+    }
+    .whisper-api-input:focus { border-color: var(--accent); }
+    .whisper-api-input::placeholder { color: var(--text-disabled); font-family: inherit; }
+
+    #btn-whisper {
+      padding: 7px 14px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background var(--ease);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    #btn-whisper:hover:not(:disabled) { background: var(--accent-hover); }
+    #btn-whisper:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Предупреждение о секретности ключа */
+    .whisper-warning {
+      font-size: 11px;
+      color: var(--warning-text);
+      background: var(--warning-bg);
+      border: 1px solid var(--warning-border);
+      border-radius: var(--radius-sm);
+      padding: 6px 9px;
+      line-height: 1.55;
+    }
+
+    /* Статус-строка: спиннер + текст прогресса */
+    .whisper-status {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin-top: 9px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* CSS-спиннер: кольцо с анимацией вращения */
+    .whisper-spinner {
+      width: 13px;
+      height: 13px;
+      border: 2px solid var(--border-subtle);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: whisper-rotate 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes whisper-rotate { to { transform: rotate(360deg); } }
+
+    /* Сообщение об успехе (зелёное) */
+    .whisper-success {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      margin-top: 9px;
+      font-size: 12px;
+      color: var(--success);
+    }
+
+    /* Сообщение об ошибке (красное, с рамкой) */
+    .whisper-error-text {
+      margin-top: 9px;
+      font-size: 12px;
+      color: #ef4444;
+      background: rgba(239,68,68,0.08);
+      border: 1px solid rgba(239,68,68,0.20);
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
+      line-height: 1.55;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       БЛОК ЗАГРУЗКИ ПО ССЫЛКЕ (yt-dlp)
+       Находится внутри #upload-zone под кнопкой "Выбрать файл".
+       ════════════════════════════════════════════════════════════ */
+
+    /* Разделительная линия с текстом посередине */
+    .upload-divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 22px auto 16px;
+      max-width: 480px;
+      color: var(--text-disabled);
+      font-size: 11px;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+    }
+    .upload-divider::before,
+    .upload-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border-subtle);
+    }
+
+    /* Строка: поле URL + кнопка "Загрузить" */
+    .url-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    /* Поле для вставки URL */
+    .url-input {
+      flex: 1;
+      min-width: 0;
+      padding: 9px 14px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color var(--ease), background var(--ease);
+    }
+    .url-input:focus {
+      border-color: var(--accent);
+      background: var(--bg-base);
+    }
+    .url-input::placeholder { color: var(--text-disabled); }
+
+    /* Кнопка загрузки по URL — немного меньше основной */
+    #btn-url-load {
+      padding: 9px 18px;
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+      font-size: 13px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: all var(--ease);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    #btn-url-load:hover {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: var(--accent-dim);
+    }
+    #btn-url-load:active { transform: scale(0.97); }
+    #btn-url-load:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+    /* Подпись со списком поддерживаемых сайтов */
+    .upload-url-hint {
+      font-size: 11px;
+      color: var(--text-disabled);
+      margin: 8px auto 0;
+      max-width: 480px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+<div class="app-wrapper">
+
+  <!-- ════════════════════════════════════════════════════
+       ШАПКА ПРИЛОЖЕНИЯ
+       ════════════════════════════════════════════════════ -->
+  <header class="app-header">
+    <div class="app-logo">
+      <!-- SVG-иконка ножниц (символ нарезки) -->
+      <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="6" cy="6" r="3"/>
+        <circle cx="6" cy="18" r="3"/>
+        <line x1="20" y1="4" x2="8.12" y2="15.88"/>
+        <line x1="14.47" y1="14.48" x2="20" y2="20"/>
+        <line x1="8.12" y1="8.12" x2="12" y2="12"/>
+      </svg>
+    </div>
+    <div>
+      <div class="app-title">Video Cutter</div>
+      <div class="app-subtitle">Нарезка видео прямо в браузере — без сервера, бесплатно</div>
+    </div>
+  </header>
+
+  <!-- ════════════════════════════════════════════════════
+       ЗОНА ЗАГРУЗКИ ФАЙЛА
+       Кликабельна целиком. Скрывается после выбора файла.
+       ════════════════════════════════════════════════════ -->
+  <section id="upload-zone" role="button" tabindex="0" aria-label="Загрузить видео файл">
+
+    <!-- Иконка загрузки (стрелка вверх) -->
+    <div class="upload-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+           stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+    </div>
+
+    <p class="upload-primary">Перетащите видео сюда</p>
+    <p class="upload-or">или</p>
+
+    <!-- Кнопка открытия диалога выбора файла -->
+    <button id="btn-upload" class="btn-primary" type="button">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+        <polyline points="14 2 14 8 20 8"/>
+      </svg>
+      Выбрать файл
+    </button>
+
+    <p class="upload-hint">MP4, MOV, AVI, MKV, WebM и другие форматы</p>
+
+    <!-- ── Разделитель «или загрузить по ссылке» ── -->
+    <div class="upload-divider">или загрузить по ссылке</div>
+
+    <!-- ── Блок загрузки по URL (YouTube, TikTok и др.) ──
+         Клики внутри этого блока НЕ должны всплывать до uploadZone
+         (иначе откроется диалог выбора файла).
+         stopPropagation применяется в JS (секция 2.5). -->
+    <div class="url-row" id="url-row">
+      <!-- Поле для вставки ссылки -->
+      <input
+        type="url"
+        id="url-input"
+        class="url-input"
+        placeholder="Вставьте ссылку на YouTube, TikTok, Instagram…"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <!-- Кнопка запуска скачивания -->
+      <button id="btn-url-load" type="button">
+        <!-- SVG стрелка скачивания -->
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        Загрузить
+      </button>
+    </div>
+
+    <!-- Подсказка с поддерживаемыми сайтами -->
+    <p class="upload-url-hint">YouTube · TikTok · Instagram · ВКонтакте · Twitter/X · и тысячи других (yt-dlp)</p>
+
+    <!-- Скрытый input для выбора файла через системный диалог.
+         Программно кликается кнопкой выше — пользователь его не видит. -->
+    <input id="file-input" type="file" accept="video/*" hidden aria-hidden="true">
+
+  </section>
+
+  <!-- ════════════════════════════════════════════════════
+       СЕКЦИЯ РЕДАКТОРА
+       Показывается только после загрузки файла.
+       display:none → display:flex через class="visible"
+       ════════════════════════════════════════════════════ -->
+  <section id="editor" aria-hidden="true">
+
+    <!-- Строка: имя файла + кнопка замены -->
+    <div class="file-bar">
+      <div class="file-name">
+        Файл: <strong id="file-name-display">—</strong>
+      </div>
+      <button id="btn-change-file" class="btn-ghost" type="button">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="1 4 1 10 7 10"/>
+          <path d="M3.51 15a9 9 0 1 0 .49-3.47"/>
+        </svg>
+        Другое видео
+      </button>
+    </div>
+
+    <!-- Предупреждение о большом файле (только если > 500 МБ) -->
+    <div id="size-warning" role="alert">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+        <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+      Большой файл (&gt;500 МБ) — обработка потребует много оперативной памяти
+    </div>
+
+    <!-- ── Видеоплеер ── -->
+    <div class="video-container">
+      <!-- controls — показывает стандартную панель управления браузера
+           preload="metadata" — загружаем только заголовок файла, не всё видео -->
+      <video id="preview" controls preload="metadata"></video>
+      <!-- Оверлей субтитров: лежит поверх видео, pointer-events:none
+           позволяет кликать по нативным контролам сквозь него -->
+      <div id="subtitle-overlay" class="pos-bottom">
+        <span class="sub-text-display" id="sub-text-display"></span>
+      </div>
+    </div>
+
+    <!-- ── Блок таймлайна ── -->
+    <div class="timeline-section">
+
+      <!-- Временны́е метки: начало / длительность / конец -->
+      <div class="time-labels">
+        <div class="time-badge start" id="label-start">00:00</div>
+        <div class="time-center">
+          <div class="time-duration" id="label-duration">выбрано: 0 сек</div>
+        </div>
+        <div class="time-badge end" id="label-end">00:00</div>
+      </div>
+
+      <!-- Двойной слайдер для выбора фрагмента.
+           Подробнее — в СЕКЦИИ 4 JavaScript-кода ниже. -->
+      <div class="dual-range-wrapper" id="slider-wrapper">
+        <!-- Серый фон-трек -->
+        <div class="range-track"></div>
+        <!-- Цветная полоска выделения (JS двигает её через style.left и style.width) -->
+        <div class="range-fill" id="range-fill"></div>
+        <!-- Левый ползунок: начало фрагмента -->
+        <input type="range" class="dual-range" id="range-start"
+               min="0" max="100" value="0" step="0.01"
+               aria-label="Начало фрагмента">
+        <!-- Правый ползунок: конец фрагмента -->
+        <input type="range" class="dual-range" id="range-end"
+               min="0" max="100" value="100" step="0.01"
+               aria-label="Конец фрагмента">
+      </div>
+
+      <!-- Кнопки быстрого выбора длины клипа -->
+      <div class="quick-select-bar">
+        <span class="quick-label">Быстрый выбор:</span>
+        <button class="btn-quick" data-seconds="5"  type="button">5 сек</button>
+        <button class="btn-quick" data-seconds="10" type="button">10 сек</button>
+        <button class="btn-quick" data-seconds="15" type="button">15 сек</button>
+        <button class="btn-quick" data-seconds="20" type="button">20 сек</button>
+        <button class="btn-quick" data-seconds="30" type="button">30 сек</button>
+        <button class="btn-quick" data-seconds="45" type="button">45 сек</button>
+        <button class="btn-quick" data-seconds="60" type="button">1 мин</button>
+      </div>
+
+    </div><!-- /.timeline-section -->
+
+    <!-- Текстовая информация о выбранном фрагменте -->
+    <div class="clip-info">
+      Фрагмент:&nbsp;
+      <span class="hl" id="info-start">00:00</span>
+      &nbsp;→&nbsp;
+      <span class="hl" id="info-end">00:00</span>
+      &nbsp;·&nbsp;длительность&nbsp;<span class="hl" id="info-dur">0 сек</span>
+    </div>
+
+    <!-- Кнопки: нарезать и скачать -->
+    <div class="action-bar">
+      <button id="btn-cut" class="btn-primary" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="6" cy="6" r="3"/>
+          <circle cx="6" cy="18" r="3"/>
+          <line x1="20" y1="4" x2="8.12" y2="15.88"/>
+          <line x1="14.47" y1="14.48" x2="20" y2="20"/>
+          <line x1="8.12" y1="8.12" x2="12" y2="12"/>
+        </svg>
+        Нарезать
+      </button>
+
+      <!-- Скрыт до завершения нарезки. Появляется через class="visible" -->
+      <button id="btn-download" class="btn-success" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        Скачать MP4
+      </button>
+    </div>
+
+    <!-- ── Кнопка раскрытия панели субтитров ── -->
+    <div class="sub-toggle-row">
+      <button id="btn-sub-toggle" type="button">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="5" width="20" height="14" rx="2"/>
+          <line x1="7" y1="15" x2="11" y2="15"/>
+          <line x1="13" y1="15" x2="17" y2="15"/>
+          <line x1="7" y1="11" x2="9"  y2="11"/>
+          <line x1="11" y1="11" x2="17" y2="11"/>
+        </svg>
+        Субтитры
+        <svg class="sub-chevron" width="11" height="11" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+          <polyline points="6 9 12 15 18 9"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- ── Панель субтитров (скрыта по умолчанию, раскрывается кнопкой выше) ── -->
+    <div id="subtitle-section" class="subtitle-section">
+
+      <!-- ── Блок автоматического распознавания речи (OpenAI Whisper) ── -->
+      <div class="whisper-section">
+
+        <div class="whisper-header">
+          <!-- Иконка микрофона -->
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+            <line x1="12" y1="19" x2="12" y2="23"/>
+            <line x1="8" y1="23" x2="16" y2="23"/>
+          </svg>
+          Автоматические субтитры — OpenAI Whisper
+        </div>
+
+        <!-- Поле ввода API-ключа (type="password" — ключ скрыт точками) -->
+        <div class="whisper-key-row">
+          <input type="password" id="whisper-api-key" class="whisper-api-input"
+                 placeholder="sk-..." autocomplete="off" spellcheck="false"
+                 aria-label="API-ключ OpenAI">
+          <button id="btn-whisper" type="button">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+              <line x1="12" y1="19" x2="12" y2="23"/>
+            </svg>
+            Распознать речь
+          </button>
+        </div>
+
+        <!-- Предупреждение о безопасности ключа -->
+        <div class="whisper-warning">
+          ⚠ Ключ хранится только в памяти браузера — исчезает при закрытии вкладки. Отправляется только на api.openai.com. Не публикуйте эту страницу с ключом, не вставляйте ключ в чужие инструменты.
+        </div>
+
+        <!-- Строка прогресса (скрыта до начала распознавания) -->
+        <div id="whisper-status" class="whisper-status" style="display:none">
+          <div class="whisper-spinner"></div>
+          <span id="whisper-status-text">Распознавание…</span>
+        </div>
+
+        <!-- Результат (успех или ошибка) -->
+        <div id="whisper-result" style="display:none"></div>
+
+      </div><!-- /.whisper-section -->
+
+      <div class="sub-panel">
+
+        <!-- Левая колонка: список строк субтитров -->
+        <div>
+          <div class="sub-list-header">
+            <span class="sub-list-title">Строки субтитров</span>
+            <button id="btn-add-sub" type="button">+ Добавить</button>
+          </div>
+          <!-- Сюда JS добавляет .sub-entry для каждой строки -->
+          <div id="subtitle-list" class="subtitle-list">
+            <div class="sub-empty-hint">Нажмите «+ Добавить» для первой строки</div>
+          </div>
+        </div>
+
+        <!-- Правая колонка: настройки стиля -->
+        <div class="sub-style-panel">
+          <div class="sub-style-title">Стиль субтитров</div>
+
+          <!-- Шрифт -->
+          <div>
+            <span class="sub-label">Шрифт</span>
+            <select id="sub-font" class="sub-select">
+              <option value="0">Roboto — чистый</option>
+              <option value="1">Roboto — жирный</option>
+              <option value="2">Bebas Neue — капс</option>
+            </select>
+          </div>
+
+          <!-- Размер шрифта -->
+          <div>
+            <span class="sub-label">Размер — <span id="sub-size-val">36</span> px</span>
+            <input type="range" id="sub-size" class="sub-range" min="16" max="72" value="36">
+          </div>
+
+          <!-- Цвета: текст + обводка -->
+          <div class="sub-2col">
+            <div class="sub-color-wrap">
+              <span class="sub-label">Цвет текста</span>
+              <input type="color" id="sub-color" class="sub-color-input" value="#ffffff">
+            </div>
+            <div class="sub-color-wrap">
+              <span class="sub-label">Цвет обводки</span>
+              <input type="color" id="sub-stroke-color" class="sub-color-input" value="#000000">
+            </div>
+          </div>
+
+          <!-- Толщина обводки -->
+          <div>
+            <span class="sub-label">Толщина обводки — <span id="sub-stroke-val">2</span></span>
+            <input type="range" id="sub-stroke-width" class="sub-range" min="0" max="8" value="2">
+          </div>
+
+          <!-- Позиция: три кнопки -->
+          <div>
+            <span class="sub-label">Позиция</span>
+            <div class="sub-pos-btns">
+              <button class="sub-pos-btn" data-pos="top"    type="button">↑ Сверху</button>
+              <button class="sub-pos-btn active" data-pos="bottom" type="button">↓ Снизу</button>
+              <button class="sub-pos-btn" data-pos="center" type="button">⊙ Центр</button>
+            </div>
+          </div>
+
+          <!-- Тип анимации -->
+          <div>
+            <span class="sub-label">Анимация появления</span>
+            <select id="sub-anim" class="sub-select">
+              <option value="instant">Целиком</option>
+              <option value="letter">Буква за буквой</option>
+              <option value="word">Слово за словом</option>
+            </select>
+          </div>
+
+          <!-- Скорость анимации (скрыта если instant) -->
+          <div id="sub-speed-row">
+            <span class="sub-label">Скорость — <span id="sub-speed-val">80</span> мс/ед</span>
+            <input type="range" id="sub-speed" class="sub-range" min="20" max="300" value="80">
+          </div>
+
+        </div><!-- /.sub-style-panel -->
+      </div><!-- /.sub-panel -->
+    </div><!-- /#subtitle-section -->
+
+  </section>
+
+</div><!-- /.app-wrapper -->
+
+<!-- ════════════════════════════════════════════════════════
+     ОВЕРЛЕЙ ПРОГРЕССА
+     Покрывает всю страницу во время обработки видео.
+     position: fixed + z-index: 9999 — всегда поверх всего.
+     ════════════════════════════════════════════════════════ -->
+<div id="progress-overlay" role="dialog" aria-modal="true" aria-label="Обработка видео">
+  <div class="progress-card">
+    <!-- Пульсирующий логотип -->
+    <div class="progress-logo">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="6" cy="6" r="3"/>
+        <circle cx="6" cy="18" r="3"/>
+        <line x1="20" y1="4" x2="8.12" y2="15.88"/>
+        <line x1="14.47" y1="14.48" x2="20" y2="20"/>
+        <line x1="8.12" y1="8.12" x2="12" y2="12"/>
+      </svg>
+    </div>
+    <div class="progress-title">Обработка видео</div>
+    <div class="progress-label" id="progress-label">Инициализация…</div>
+    <div class="progress-bar-track">
+      <div class="progress-bar-fill" id="progress-fill"></div>
+    </div>
+  </div>
+</div>
+
+
+<script>
+'use strict';
+
+/* ════════════════════════════════════════════════════════════════
+   СЕКЦИЯ 1: СОСТОЯНИЕ ПРИЛОЖЕНИЯ
+
+   Весь "текущий статус" приложения хранится в одном объекте state.
+   Это делает код предсказуемым — не нужно искать переменные по всему
+   файлу: все данные о текущей ситуации лежат в одном месте.
+
+   Изменения по сравнению с ffmpeg.wasm-версией:
+     fileId       — UUID файла на локальном Node.js сервере
+     uploadReady  — true когда файл успешно загружен на сервер
+     outputBlob   — убран: теперь файл лежит на сервере, скачивается по /result/:fileId
+   ════════════════════════════════════════════════════════════════ */
+
+const state = {
+  file:         null,  /* объект File — видеофайл выбранный пользователем */
+  objectURL:    null,  /* blob-ссылка для HTML5 preview (освобождается при смене файла) */
+  duration:     0,     /* длительность видео в секундах */
+  startTime:    0,     /* начало выбранного фрагмента (секунды) */
+  endTime:      0,     /* конец выбранного фрагмента (секунды) */
+  outputName:   '',    /* имя файла при скачивании, например "видео_clip.mp4" */
+  fileId:       null,  /* UUID папки на сервере: /tmp/video-cutter/{fileId}/ */
+  uploadReady:  false, /* true = файл загружен на сервер, можно нарезать */
+};
+
+/* Минимальная длина клипа в секундах.
+   Нужна чтобы ползунки не слипались в одну точку. */
+const MIN_CLIP_SEC = 0.5;
+
+/* ──── Ссылки на элементы страницы (DOM-узлы) ──── */
+const uploadZone     = document.getElementById('upload-zone');
+const fileInput      = document.getElementById('file-input');
+const btnUpload      = document.getElementById('btn-upload');
+const btnChangeFile  = document.getElementById('btn-change-file');
+const sizeWarning    = document.getElementById('size-warning');
+const editor         = document.getElementById('editor');
+const fileNameDisp   = document.getElementById('file-name-display');
+const preview        = document.getElementById('preview');
+const rangeStart     = document.getElementById('range-start');
+const rangeEnd       = document.getElementById('range-end');
+const rangeFill      = document.getElementById('range-fill');
+const labelStart     = document.getElementById('label-start');
+const labelEnd       = document.getElementById('label-end');
+const labelDuration  = document.getElementById('label-duration');
+const infoStart      = document.getElementById('info-start');
+const infoEnd        = document.getElementById('info-end');
+const infoDur        = document.getElementById('info-dur');
+const btnCut         = document.getElementById('btn-cut');
+const btnDownload    = document.getElementById('btn-download');
+const progressOverlay = document.getElementById('progress-overlay');
+const progressFill   = document.getElementById('progress-fill');
+const progressLabel  = document.getElementById('progress-label');
+
+/* DOM-ссылки для блока загрузки по URL */
+const urlInput       = document.getElementById('url-input');
+const btnUrlLoad     = document.getElementById('btn-url-load');
+const urlRow         = document.getElementById('url-row');
+
+
+/* ════════════════════════════════════════════════════════════════
+   СЕКЦИЯ 2: ЗАГРУЗКА ФАЙЛА НА ЛОКАЛЬНЫЙ СЕРВЕР
+
+   Вместо ffmpeg.wasm (браузерный ffmpeg с ограничениями) теперь
+   используем настоящий ffmpeg через локальный Node.js сервер.
+
+   Поток работы:
+   1. Пользователь выбирает файл → показываем HTML5 preview сразу
+   2. Параллельно загружаем файл на сервер через POST /upload
+   3. Сервер возвращает fileId (UUID) — уникальный идентификатор папки
+   4. При нарезке: POST /cut с fileId → сервер запускает ffmpeg → SSE прогресс
+   5. Скачивание: GET /result/:fileId → сервер отдаёт готовый mp4
+
+   Почему XHR вместо fetch: XHR имеет upload.onprogress для отслеживания
+   прогресса загрузки больших файлов. fetch не поддерживает это в Safari.
+   ════════════════════════════════════════════════════════════════ */
+
+function uploadFileToServer(file) {
+  return new Promise((resolve, reject) => {
+    const formData = new FormData();
+    formData.append('video', file);
+
+    const xhr = new XMLHttpRequest();
+
+    /* Отображаем прогресс загрузки крупных файлов */
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) {
+        const pct = Math.round(e.loaded / e.total * 100);
+        setProgress(`Загрузка файла на сервер… ${pct}%`, pct);
+      }
+    };
+
+    xhr.onload = () => {
+      if (xhr.status === 200) {
+        try {
+          const data = JSON.parse(xhr.responseText);
+          resolve(data.fileId);
+        } catch (_) {
+          reject(new Error('Некорректный ответ сервера: ' + xhr.responseText));
+        }
+      } else {
+        reject(new Error(`Ошибка загрузки (HTTP ${xhr.status}): ${xhr.responseText}`));
+      }
+    };
+
+    xhr.onerror = () => reject(new Error(
+      'Не удалось подключиться к серверу.\n\n' +
+      'Убедитесь что сервер запущен — откройте start.command и не закрывайте его.'
+    ));
+
+    xhr.open('POST', '/upload');
+    xhr.send(formData);
+  });
+}
+
+
+/* ════════════════════════════════════════════════════════════════
+   СЕКЦИЯ 2.5: ЗАГРУЗКА ВИДЕО ПО ССЫЛКЕ (yt-dlp)
+
+   Поток работы:
+   1. Пользователь вставляет URL → нажимает «Загрузить»
+   2. POST /download-url на наш сервер → сервер запускает yt-dlp
+   3. SSE-поток с прогрессом (аналогично /cut)
+   4. После успеха: fileId → устанавливаем preview.src = /input/:fileId
+      (сервер отдаёт видео с поддержкой Range-запросов)
+   5. Инициализируем редактор так же, как после загрузки файла
+
+   Обработка ошибок:
+   - Приватное видео / требует авторизации → понятное сообщение
+   - Неверный URL / сайт не поддерживается → подсказка
+   - yt-dlp не установлен → инструкция по установке
+   ════════════════════════════════════════════════════════════════ */
+
+/* Убирает из строки символы недопустимые в именах файлов */
+function sanitizeFilename(name) {
+  return name
+    .replace(/[/\\?%*:|"<>]/g, '-') /* заменяем спецсимволы на тире */
+    .replace(/\s+/g, '_')           /* пробелы → подчёркивания */
+    .replace(/_{2,}/g, '_')         /* убираем двойные подчёркивания */
+    .slice(0, 60)                   /* ограничиваем длину */
+    || 'video';
+}
+
+/* Скачивает видео по URL через /download-url (yt-dlp на сервере).
+   После успеха показывает редактор с видео, загруженным с /input/:fileId. */
+async function downloadFromUrl() {
+  const url = urlInput.value.trim();
+  if (!url) {
+    urlInput.focus();
+    return;
+  }
+
+  /* Освобождаем ресурсы предыдущей сессии */
+  if (state.objectURL) {
+    URL.revokeObjectURL(state.objectURL);
+    state.objectURL = null;
+  }
+  if (state.fileId) {
+    fetch('/cleanup/' + state.fileId, { method: 'DELETE' }).catch(() => {});
+  }
+
+  state.fileId      = null;
+  state.uploadReady = false;
+  state.file        = null;
+  btnDownload.classList.remove('visible');
+  btnUrlLoad.disabled = true;
+
+  showProgress('Получение информации о видео…', -1);
+
+  try {
+    /* POST /download-url → SSE с прогрессом yt-dlp */
+    const resp = await fetch('/download-url', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ url }),
+    });
+
+    if (!resp.ok) {
+      /* Сервер вернул HTTP-ошибку до открытия SSE (например 400) */
+      const err = await resp.json().catch(() => ({}));
+      throw new Error(err.message || `HTTP ${resp.status}`);
+    }
+
+    /* Читаем SSE-поток (аналогично cutVideo) */
+    const reader  = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer    = '';
+    let resultData = null;
+
+    readLoop: while (true) {
+      const { done: streamDone, value } = await reader.read();
+      if (streamDone) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const parts = buffer.split('\n\n');
+      buffer = parts.pop();
+
+      for (const raw of parts) {
+        if (!raw.trim()) continue;
+        let type = 'message', dataStr = '';
+        for (const line of raw.split('\n')) {
+          if (line.startsWith('event: ')) type    = line.slice(7).trim();
+          if (line.startsWith('data: '))  dataStr = line.slice(6).trim();
+        }
+        let data;
+        try { data = JSON.parse(dataStr); } catch (_) { continue; }
+
+        if (type === 'progress') {
+          /* pct < 0 → анимированная полоска (неопределённый прогресс) */
+          setProgress(data.label || 'Скачивание…', typeof data.pct === 'number' ? data.pct : -1);
+        } else if (type === 'done') {
+          resultData = data;
+          break readLoop;
+        } else if (type === 'error') {
+          throw new Error(data.message || 'Ошибка при скачивании');
+        }
+      }
+    }
+
+    if (!resultData) {
+      throw new Error('Соединение с сервером прервалось до завершения загрузки.');
+    }
+
+    /* Скачивание завершено — инициализируем редактор */
+    const { fileId, title } = resultData;
+    setProgress('Загружаю в плеер…', 100);
+
+    state.fileId      = fileId;
+    state.uploadReady = true;
+    state.outputName  = sanitizeFilename(title || 'video') + '_clip.mp4';
+
+    /* Имя для строки «Файл: ...» в редакторе */
+    fileNameDisp.textContent = title || 'Загруженное видео';
+    sizeWarning.classList.remove('visible');
+
+    /* Показываем редактор */
+    uploadZone.style.display = 'none';
+    editor.classList.add('visible');
+    editor.setAttribute('aria-hidden', 'false');
+
+    /* Загружаем видео из /input/:fileId для HTML5 preview.
+       Сервер поддерживает Range-запросы → браузер может перематывать видео. */
+    preview.onloadedmetadata = () => {
+      state.duration  = preview.duration;
+      state.startTime = 0;
+      state.endTime   = state.duration;
+
+      rangeStart.value = 0;
+      rangeEnd.value   = 100;
+      rangeStart.style.zIndex = 2;
+      rangeEnd.style.zIndex   = 3;
+      syncSliders();
+      hideProgress();
+    };
+
+    preview.onerror = () => {
+      /* Формат может не поддерживаться браузером для preview,
+         но ffmpeg на сервере всё равно обработает */
+      state.duration  = 0;
+      state.startTime = 0;
+      state.endTime   = 0;
+      updateTimeDisplay();
+      hideProgress();
+    };
+
+    /* Устанавливаем src — запускает загрузку метаданных */
+    preview.src = '/input/' + fileId;
+
+  } catch (err) {
+    console.error('[url-download]', err);
+    hideProgress();
+    alert('Не удалось загрузить видео по ссылке:\n\n' + (err.message || String(err)));
+  } finally {
+    btnUrlLoad.disabled = false;
+  }
+}
+
+
+/* ════════════════════════════════════════════════════════════════
+   СЕКЦИЯ 3: ЗАГРУЗКА И ИНИЦИАЛИЗАЦИЯ ФАЙЛА
+
+   handleFileSelect вызывается в двух случаях:
+   1. Пользователь выбрал файл через диалог (fileInput.change)
+   2. Пользователь перетащил файл в зону (drop-событие)
+   ════════════════════════════════════════════════════════════════ */
+
+function handleFileSelect(file) {
+  /* Проверяем что это видеофайл. file.type содержит MIME-тип, например "video/mp4" */
+  if (!file || !file.type.startsWith('video/')) {
+    alert('Пожалуйста, выберите видеофайл (MP4, MOV, AVI, MKV…)');
+    return;
+  }
+
+  /* Освобождаем ресурсы предыдущего файла */
+  if (state.objectURL) {
+    URL.revokeObjectURL(state.objectURL);
+  }
+
+  /* Если был предыдущий файл — просим сервер удалить его временную папку */
+  if (state.fileId) {
+    fetch('/cleanup/' + state.fileId, { method: 'DELETE' }).catch(() => {});
+  }
+
+  state.file        = file;
+  state.fileId      = null;
+  state.uploadReady = false;
+  btnDownload.classList.remove('visible');
+
+  /* Предупреждаем, если файл больше 500 МБ */
+  sizeWarning.classList.toggle('visible', file.size > 500 * 1024 * 1024);
+  fileNameDisp.textContent = file.name;
+
+  /* Blob-ссылка для HTML5 плеера: браузер воспроизводит локально без сервера */
+  state.objectURL = URL.createObjectURL(file);
+  preview.src = state.objectURL;
+
+  /* Вспомогательная функция запуска загрузки на сервер.
+     Вызывается после того как браузер определил метаданные (или не смог).
+     Показываем прогресс в оверлее — для больших файлов это может занять минуту. */
+  function startUpload() {
+    showProgress('Загрузка файла на сервер…', 0);
+    uploadFileToServer(file).then(fileId => {
+      state.fileId      = fileId;
+      state.uploadReady = true;
+      console.log('[upload] fileId:', fileId, 'размер:', file.size, 'байт');
+      hideProgress();
+    }).catch(err => {
+      hideProgress();
+      console.error('[upload] Ошибка:', err);
+      alert(
+        'Не удалось загрузить файл на сервер.\n\n' +
+        err.message
+      );
+    });
+  }
+
+  /* Ждём метаданные (длительность, разрешение) — нужно для слайдера */
+  preview.onloadedmetadata = () => {
+    state.duration  = preview.duration;
+    state.startTime = 0;
+    state.endTime   = state.duration;
+
+    rangeStart.value = 0;
+    rangeEnd.value   = 100;
+    rangeStart.style.zIndex = 2;
+    rangeEnd.style.zIndex   = 3;
+    syncSliders();
+
+    const dotIdx = file.name.lastIndexOf('.');
+    state.outputName = (dotIdx > 0 ? file.name.slice(0, dotIdx) : file.name) + '_clip.mp4';
+
+    uploadZone.style.display = 'none';
+    editor.classList.add('visible');
+    editor.setAttribute('aria-hidden', 'false');
+
+    /* Загружаем файл на сервер после отображения редактора */
+    startUpload();
+  };
+
+  /* Некоторые форматы (mkv, avi) браузер не может воспроизвести для preview.
+     ffmpeg на сервере всё равно их обработает — продолжаем без preview. */
+  preview.onerror = () => {
+    state.duration  = 0;
+    state.startTime = 0;
+    state.endTime   = 0;
+    updateTimeDisplay();
+    uploadZone.style.display = 'none';
+    editor.classList.add('visible');
+    startUpload();
+  };
+}
+
+
+/* ════════════════════════════════════════════════════════════════
+   СЕКЦИЯ 4: ЛОГИКА ДВОЙНОГО СЛАЙДЕРА
+
+   syncSliders — главная функция слайдера. Вызывается каждый раз,
+   когда пользователь двигает любой из ползунков.
+
+   Ползунки хранят значения в процентах (0–100) от длины видео,
+   а не в секундах. Это упрощает CSS-расчёты позиции полоски.
+
+   Реальное время получается как: (процент / 100) * duration
+   ════════════════════════════════════════════════════════════════ */
+
+function syncSliders() {
+  let startPct = parseFloat(rangeStart.value); /* значение левого ползунка, 0–100 */
+  let endPct   = parseFloat(rangeEnd.value);   /* значение правого ползунка, 0–100 */
+
+  /* Вычисляем минимальный зазор в процентах.
+     Нельзя допустить, чтобы начало было позже конца. */
+  const minGapPct = state.duration > 0
+    ? (MIN_CLIP_SEC / state.duration) * 100
+    : 0.1;
+
+  /* Если ползунки почти слиплись — раздвигаем тот, что двигался */
+  if (startPct >= endPct - minGapPct) {
+    if (document.activeElement === rangeStart) {
+      /* Двигался левый — ограничиваем его, правый не трогаем */
+      startPct = Math.max(0, endPct - minGapPct);
+      rangeStart.value = startPct;
+    } else {
+      /* Двигался правый — ограничиваем его */
+      endPct = Math.min(100, startPct + minGapPct);
+      rangeEnd.value = endPct;
+    }
+  }
+
+  /* Двигаем цветную полоску: left = позиция левого ползунка,
+     width = расстояние между ползунками */
+  rangeFill.style.left  = startPct + '%';
+  rangeFill.style.width = (endPct - startPct) + '%';
+
+  /* Переводим проценты в секунды для дальнейшей работы */
+  state.startTime = (startPct / 100) * state.duration;
+  state.endTime   = (endPct   / 100) * state.duration;
+
+  /* Обновляем все текстовые метки времени на экране */
+  updateTimeDisplay();
+}
+
+/* После отпускания ползунка перемещаем плеер к началу выбранного фрагмента */
+function seekToStart() {
+  if (state.duration > 0) {
+    preview.currentTime = state.startTime;
+  }
+}
+
+
+/* ════════════════════════════════════════════════════════════════
+   СЕКЦИЯ 5: КНОПКИ БЫСТРОГО ВЫБОРА ДЛИНЫ КЛИПА
+
+   Нажатие на кнопку "30 сек" устанавливает конец фрагмента
+   в точку startTime + 30 секунд (но не дальше конца видео).
+   ════════════════════════════════════════════════════════════════ */
+
+function setClipDuration(seconds) {
+  if (state.duration === 0) return;
+
+  /* Новый конец = начало + нужная длина, но не дальше конца видео */
+  const newEnd = Math.min(state.startTime + seconds, state.duration);
+  state.endTime = newEnd;
+
+  /* Обновляем правый ползунок (в процентах от длины видео) */
+  rangeEnd.value = (newEnd / state.duration) * 100;
+
+  /* Правый ползунок должен быть сверху (перекрывать левый) */
+  rangeEnd.style.zIndex   = 3;
+  rangeStart.style.zIndex = 2;
+
+  syncSliders();
+
+  /* Подсвечиваем нажатую кнопку, снимаем подсветку с остальных */
+  document.querySelectorAll('.btn-quick').forEach(btn => {
+    btn.classList.toggle('active', parseInt(btn.dataset.seconds, 10) === seconds);
+  });
+}
+
+
+/* ════════════════════════════════════════════════════════════════
+   СЕКЦИЯ 6: ФОРМАТИРОВАНИЕ ВРЕМЕНИ И ОБНОВЛЕНИЕ МЕТОК
+
+   Функции для перевода секунд в читаемые форматы:
+   - formatTime: для отображения на экране ("01:23" или "1:02:45")
+   - formatFFmpegTime: для команды ffmpeg ("HH:MM:SS.mmm")
+   ════════════════════════════════════════════════════════════════ */
+
+/* Превращает секунды в строку вида "MM:SS" или "H:MM:SS" */
+function formatTime(totalSec) {
+  if (!isFinite(totalSec) || totalSec < 0) return '00:00';
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = Math.floor(totalSec % 60);
+  if (h > 0) {
+    return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+/* Формат для ffmpeg-команды: "HH:MM:SS.mmm"
+   (часы, минуты, секунды с миллисекундами — ffmpeg требует именно такой формат) */
+function formatFFmpegTime(totalSec) {
+  const h   = Math.floor(totalSec / 3600);
+  const m   = Math.floor((totalSec % 3600) / 60);
+  const s   = totalSec % 60;
+  const sec = s.toFixed(3); /* три знака после запятой = миллисекунды */
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(6, '0')}`;
+}
+
+/* Обновляет все числовые метки времени на экране */
+function updateTimeDisplay() {
+  const dur = Math.max(0, state.endTime - state.startTime);
+
+  /* Метки над слайдером */
+  labelStart.textContent   = formatTime(state.startTime);
+  labelEnd.textContent     = formatTime(state.endTime);
+  labelDuration.textContent = `выбрано: ${dur.toFixed(1)} сек`;
+
+  /* Строка информации о клипе */
+  infoStart.textContent = formatTime(state.startTime);
+  infoEnd.textContent   = formatTime(state.endTime);
+  infoDur.textContent   = dur >= 60 ? formatTime(dur) : `${dur.toFixed(1)} сек`;
+}
+
+
+/* ════════════════════════════════════════════════════════════════
+   СЕКЦИЯ 7: НАРЕЗКА ВИДЕО ЧЕРЕЗ ffmpeg.wasm
+
+   Процесс состоит из нескольких шагов:
+
+   1. Загружаем ядро ffmpeg в память (только при первом запуске)
+   2. Читаем исходный файл в буфер через fetchFile
+   3. Записываем буфер в виртуальную файловую систему ffmpeg (ФС в памяти браузера)
+   4. Выполняем команду нарезки
+   5. Читаем результат из виртуальной ФС как массив байт
+   6. Создаём Blob (бинарный объект в памяти) — из него можно скачать файл
+   7. Очищаем виртуальную ФС, чтобы освободить оперативную память
+
+   async/await позволяет писать асинхронный код как обычный последовательный.
+   Без него пришлось бы использовать сложные цепочки .then().
+   ════════════════════════════════════════════════════════════════ */
+
+async function cutVideo() {
+  if (btnCut.disabled) return;
+
+  if (!state.uploadReady || !state.fileId) {
+    alert('\u0424\u0430\u0439\u043b \u0435\u0449\u0451 \u0437\u0430\u0433\u0440\u0443\u0436\u0430\u0435\u0442\u0441\u044f \u043d\u0430 \u0441\u0435\u0440\u0432\u0435\u0440. \u041f\u043e\u0434\u043e\u0436\u0434\u0438\u0442\u0435 \u043d\u0435\u0441\u043a\u043e\u043b\u044c\u043a\u043e \u0441\u0435\u043a\u0443\u043d\u0434 \u0438 \u043f\u043e\u043f\u0440\u043e\u0431\u0443\u0439\u0442\u0435 \u0441\u043d\u043e\u0432\u0430.');
+    return;
+  }
+
+  btnCut.disabled = true;
+  btnDownload.classList.remove('visible');
+
+  const subEntries = subState.entries.filter(e =>
+    e.end > state.startTime && e.start < state.endTime && e.text.trim()
+  );
+
+  showProgress('\u0417\u0430\u043f\u0443\u0441\u043a\u2026', 1);
+
+  try {
+    const resp = await fetch('/cut', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fileId:    state.fileId,
+        startTime: state.startTime,
+        endTime:   state.endTime,
+        subtitles: subEntries.map(e => ({ text: e.text, start: e.start, end: e.end })),
+        style:     subState.style,
+      }),
+    });
+
+    if (!resp.ok) {
+      const text = await resp.text();
+      throw new Error('\u041e\u0448\u0438\u0431\u043a\u0430 \u0441\u0435\u0440\u0432\u0435\u0440\u0430 (' + resp.status + '): ' + text);
+    }
+
+    const reader  = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer   = '';
+    let finished = false;
+
+    readLoop: while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const parts = buffer.split('\n\n');
+      buffer = parts.pop();
+      for (const raw of parts) {
+        if (!raw.trim()) continue;
+        let type = 'message', dataStr = '';
+        for (const line of raw.split('\n')) {
+          if (line.startsWith('event: ')) type    = line.slice(7).trim();
+          if (line.startsWith('data: '))  dataStr = line.slice(6).trim();
+        }
+        let data;
+        try { data = JSON.parse(dataStr); } catch (_) { continue; }
+        if (type === 'progress') {
+          setProgress(data.label || ('\u041f\u0435\u0440\u0435\u043a\u043e\u0434\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u0435\u2026 ' + data.pct + '%'), data.pct);
+        } else if (type === 'done') {
+          console.log('[cut] \u0413\u043e\u0442\u043e\u0432\u043e! \u0420\u0430\u0437\u043c\u0435\u0440: ' + data.size + ' \u0431\u0430\u0439\u0442');
+          setProgress('\u0413\u043e\u0442\u043e\u0432\u043e! \u2713', 100);
+          btnDownload.classList.add('visible');
+          finished = true;
+          setTimeout(hideProgress, 800);
+          break readLoop;
+        } else if (type === 'error') {
+          console.error('[cut]', data.message);
+          if (data.log) console.error('[cut log]\n' + data.log);
+          throw new Error(data.message);
+        }
+      }
+    }
+
+    if (!finished) {
+      throw new Error('\u0421\u043e\u0435\u0434\u0438\u043d\u0435\u043d\u0438\u0435 \u0441 \u0441\u0435\u0440\u0432\u0435\u0440\u043e\u043c \u043f\u0440\u0435\u0440\u0432\u0430\u043b\u043e\u0441\u044c \u0434\u043e \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043d\u0438\u044f.');
+    }
+
+  } catch (err) {
+    console.error('[cut]', err);
+    hideProgress();
+    alert('\u041e\u0448\u0438\u0431\u043a\u0430 \u043f\u0440\u0438 \u043e\u0431\u0440\u0430\u0431\u043e\u0442\u043a\u0435 \u0432\u0438\u0434\u0435\u043e.\n\n' + (err.message || String(err)) + '\n\n\u041f\u0440\u043e\u0432\u0435\u0440\u044c\u0442\u0435 \u0447\u0442\u043e \u0441\u0435\u0440\u0432\u0435\u0440 \u0437\u0430\u043f\u0443\u0449\u0435\u043d (start.command \u043e\u0442\u043a\u0440\u044b\u0442\u043e).');
+  } finally {
+    btnCut.disabled = false;
+  }
+}
+
+
+/* ════════════════════════════════════════════════════════════════
+   СЕКЦИЯ 8: СКАЧИВАНИЕ РЕЗУЛЬТАТА
+
+   Браузер не может "программно сохранить файл на диск" напрямую.
+   Стандартный трюк: создаём временную невидимую ссылку <a>,
+   задаём ей атрибут download (имя файла), кликаем по ней
+   программно, затем удаляем ссылку.
+
+   URL.createObjectURL создаёт ссылку вида "blob:..." на данные в памяти.
+   URL.revokeObjectURL освобождает эту ссылку после скачивания.
+   ════════════════════════════════════════════════════════════════ */
+
+function downloadResult() {
+  if (!state.fileId) return;
+
+  /* Скачиваем файл с локального сервера: GET /result/{fileId}
+     Сервер отдаёт output.mp4 с заголовком Content-Disposition: attachment.
+     Браузер сохраняет файл с именем state.outputName. */
+  const a = document.createElement('a');
+  a.href        = '/result/' + state.fileId;
+  a.download    = state.outputName;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+
+/* ════════════════════════════════════════════════════════════════
+   СЕКЦИЯ 9: DRAG & DROP (перетаскивание файлов)
+
+   Браузер генерирует события drag* когда пользователь перетаскивает
+   что-либо над элементом на странице.
+
+   Проблема: dragenter и dragleave срабатывают при переходе
+   между дочерними элементами внутри зоны (например курсор
+   попадает на текст внутри div → dragleave на родителе!).
+   Решение: счётчик dragCounter считает вложенность.
+   ════════════════════════════════════════════════════════════════ */
+
+let dragCounter = 0; /* счётчик вложенности drag-событий */
+
+uploadZone.addEventListener('dragenter', e => {
+  e.preventDefault();
+  dragCounter++;
+  uploadZone.classList.add('drag-over');
+});
+
+uploadZone.addEventListener('dragleave', e => {
+  e.preventDefault();
+  dragCounter--;
+  if (dragCounter <= 0) {
+    dragCounter = 0;
+    uploadZone.classList.remove('drag-over');
+  }
+});
+
+uploadZone.addEventListener('dragover', e => {
+  /* preventDefault() ОБЯЗАТЕЛЕН — без него браузер откроет файл в новой вкладке */
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'copy'; /* показываем значок копирования на курсоре */
+});
+
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dragCounter = 0;
+  uploadZone.classList.remove('drag-over');
+  /* files[0] — первый из перетащенных файлов */
+  const file = e.dataTransfer.files[0];
+  if (file) handleFileSelect(file);
+});
+
+
+/* ════════════════════════════════════════════════════════════════
+   ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ УПРАВЛЕНИЯ ПРОГРЕССОМ
+   ════════════════════════════════════════════════════════════════ */
+
+/* Показывает оверлей с прогрессом.
+   pct = -1 означает неопределённый прогресс (анимированная полоска) */
+function showProgress(label, pct) {
+  progressOverlay.classList.add('visible');
+  setProgress(label, pct);
+}
+
+/* Обновляет текст и ширину полоски прогресса без показа/скрытия оверлея */
+function setProgress(label, pct) {
+  progressLabel.textContent = label;
+  if (pct < 0) {
+    /* Неопределённый прогресс: CSS-анимация бегущей полоски */
+    progressFill.classList.add('indeterminate');
+    progressFill.style.width = '';
+  } else {
+    progressFill.classList.remove('indeterminate');
+    progressFill.style.width = pct + '%';
+  }
+}
+
+/* Скрывает оверлей и сбрасывает полоску прогресса */
+function hideProgress() {
+  progressOverlay.classList.remove('visible');
+  progressFill.classList.remove('indeterminate');
+  progressFill.style.width = '0%';
+}
+
+
+/* ════════════════════════════════════════════════════════════════
+   СЕКЦИЯ 10: ПОДПИСКИ НА СОБЫТИЯ (addEventListener)
+
+   Все обработчики событий собраны в одном месте.
+   Это стандартная практика: отделяем "определение логики" (функции
+   выше) от "подключения логики к элементам" (здесь).
+   ════════════════════════════════════════════════════════════════ */
+
+/* Кнопка "Выбрать файл" → открывает системный диалог */
+btnUpload.addEventListener('click', e => {
+  e.stopPropagation(); /* не всплываем до uploadZone (там тоже есть обработчик) */
+  fileInput.click();
+});
+
+/* Клик по всей зоне загрузки → тоже открывает диалог */
+uploadZone.addEventListener('click', () => {
+  fileInput.click();
+});
+
+/* <input type="file"> → срабатывает после выбора файла в диалоге */
+fileInput.addEventListener('change', () => {
+  const file = fileInput.files[0];
+  if (file) handleFileSelect(file);
+  fileInput.value = ''; /* сбрасываем, чтобы можно было выбрать тот же файл повторно */
+});
+
+/* Ползунок начала → при движении пересчитываем всё */
+rangeStart.addEventListener('input', () => {
+  rangeStart.style.zIndex = 3; /* активный ползунок сверху */
+  rangeEnd.style.zIndex   = 2;
+  syncSliders();
+});
+rangeStart.addEventListener('change', seekToStart); /* при отпускании — перематываем плеер */
+
+/* Ползунок конца */
+rangeEnd.addEventListener('input', () => {
+  rangeEnd.style.zIndex   = 3;
+  rangeStart.style.zIndex = 2;
+  syncSliders();
+});
+rangeEnd.addEventListener('change', seekToStart);
+
+/* Кнопки быстрого выбора длины клипа */
+document.querySelectorAll('.btn-quick').forEach(btn => {
+  btn.addEventListener('click', () => {
+    setClipDuration(parseInt(btn.dataset.seconds, 10));
+  });
+});
+
+/* Кнопка "Нарезать" */
+btnCut.addEventListener('click', cutVideo);
+
+/* Кнопка "Скачать MP4" */
+btnDownload.addEventListener('click', downloadResult);
+
+/* ── Блок загрузки по URL ── */
+
+/* Клики внутри url-row НЕ должны всплывать до uploadZone:
+   там стоит обработчик, открывающий диалог выбора файла */
+urlRow.addEventListener('click', e => { e.stopPropagation(); });
+
+/* Кнопка «Загрузить» → запускаем скачивание */
+btnUrlLoad.addEventListener('click', downloadFromUrl);
+
+/* Enter в поле URL → то же что клик на кнопку */
+urlInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    e.stopPropagation();
+    downloadFromUrl();
+  }
+});
+
+/* Drag & drop над полем URL — запрещаем дефолтное поведение браузера
+   (открыть файл), позволяем только drop ссылок */
+urlInput.addEventListener('dragover', e => { e.stopPropagation(); });
+urlInput.addEventListener('drop', e => {
+  e.stopPropagation();
+  /* Позволяем вставить ссылку перетаскиванием из браузера */
+  const text = e.dataTransfer.getData('text/plain') || e.dataTransfer.getData('text/uri-list');
+  if (text && text.startsWith('http')) {
+    e.preventDefault();
+    urlInput.value = text.trim();
+  }
+});
+
+/* Кнопка "Другое видео" — возврат к экрану загрузки */
+btnChangeFile.addEventListener('click', () => {
+  /* Останавливаем воспроизведение и освобождаем ресурсы плеера */
+  preview.pause();
+  preview.removeAttribute('src');
+  preview.load();
+
+  /* Освобождаем blob-URL файла */
+  if (state.objectURL) {
+    URL.revokeObjectURL(state.objectURL);
+  }
+
+  /* Просим сервер удалить временные файлы предыдущей сессии */
+  if (state.fileId) {
+    fetch('/cleanup/' + state.fileId, { method: 'DELETE' }).catch(() => {});
+  }
+
+  /* Сбрасываем состояние */
+  state.file        = null;
+  state.objectURL   = null;
+  state.fileId      = null;
+  state.uploadReady = false;
+  state.duration    = 0;
+
+  /* Переключаем вид */
+  editor.classList.remove('visible');
+  editor.setAttribute('aria-hidden', 'true');
+  sizeWarning.classList.remove('visible');
+  btnDownload.classList.remove('visible');
+  uploadZone.style.display = '';
+  fileInput.value = '';
+  urlInput.value  = ''; /* очищаем поле URL при смене видео */
+
+  /* Снимаем подсветку с кнопок быстрого выбора */
+  document.querySelectorAll('.btn-quick').forEach(b => b.classList.remove('active'));
+
+  /* Сбрасываем субтитры при смене файла */
+  subState.entries = [];
+  subState.nextId  = 1;
+  lastActiveSubId  = null;
+  clearTimeout(subAnimTimer);
+  subTextDisplay.textContent = '';
+  subtitleSection.classList.remove('visible');
+  btnSubToggle.classList.remove('active');
+  renderSubList();
+
+  /* Сбрасываем статус Whisper (функция определена ниже, но к моменту
+     клика все объявления уже выполнены — порядок выполнения не проблема) */
+  clearWhisperStatus();
+});
+
+/* Клавиатурная доступность: зона загрузки реагирует на Enter и Пробел
+   Это важно для пользователей, которые работают с клавиатуры, без мыши */
+uploadZone.addEventListener('keydown', e => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    fileInput.click();
+  }
+});
+
+
+/* ════════════════════════════════════════════════════════════════
+   СЕКЦИЯ 11: КОНСТАНТЫ ШРИФТОВ И СОСТОЯНИЕ СУБТИТРОВ
+
+   Все данные о субтитрах хранятся в одном объекте subState —
+   аналогично state для нарезки. Так легко сбросить всё разом.
+   ════════════════════════════════════════════════════════════════ */
+
+/* Описание доступных шрифтов.
+   file   — имя TTF в папке fonts/ (нужен для ffmpeg.FS)
+   css    — строка для CSS font-family (живое превью в браузере)
+   weight — CSS font-weight (400 = normal, 700 = bold) */
+const SUBTITLE_FONTS = [
+  /* file — имя TTF; drawtext использует fontfile=/file в фильтре */
+  { label: 'Roboto — чистый',   file: 'Roboto-Regular.ttf',    name: 'Roboto',     bold: 0, css: "'Roboto','Inter',sans-serif",      weight: 400 },
+  { label: 'Roboto — жирный',   file: 'Roboto-Bold.ttf',       name: 'Roboto',     bold: 1, css: "'Roboto','Inter',sans-serif",      weight: 700 },
+  { label: 'Bebas Neue — капс', file: 'BebasNeue-Regular.ttf', name: 'Bebas Neue', bold: 0, css: "'BebasNeue','Impact',sans-serif",  weight: 400 },
+];
+
+const subState = {
+  entries: [],   /* [{id, text, start, end}] — список строк субтитров */
+  nextId:  1,    /* монотонно растущий счётчик id (не зависит от порядка в массиве) */
+  style: {
+    fontIndex:   0,          /* индекс в SUBTITLE_FONTS */
+    fontSize:    36,         /* px */
+    color:       '#ffffff',  /* цвет текста */
+    strokeColor: '#000000',  /* цвет обводки */
+    strokeWidth: 2,          /* толщина обводки в px */
+    position:    'bottom',   /* 'top' | 'center' | 'bottom' */
+    animation:   'instant',  /* 'instant' | 'letter' | 'word' */
+    animSpeed:   80,         /* мс на единицу (букву/слово) */
+  },
+};
+
+
+/* ════════════════════════════════════════════════════════════════
+   СЕКЦИЯ 12: DOM-ССЫЛКИ СУБТИТРОВ + ОБНОВЛЕНИЕ СТИЛЯ ПРЕВЬЮ
+   ════════════════════════════════════════════════════════════════ */
+
+const subOverlay      = document.getElementById('subtitle-overlay');
+const subTextDisplay  = document.getElementById('sub-text-display');
+const subtitleList    = document.getElementById('subtitle-list');
+const btnSubToggle    = document.getElementById('btn-sub-toggle');
+const subtitleSection = document.getElementById('subtitle-section');
+const btnAddSub       = document.getElementById('btn-add-sub');
+const subFontSel      = document.getElementById('sub-font');
+const subSizeRange    = document.getElementById('sub-size');
+const subSizeVal      = document.getElementById('sub-size-val');
+const subColorInput   = document.getElementById('sub-color');
+const subStrokeColor  = document.getElementById('sub-stroke-color');
+const subStrokeRange  = document.getElementById('sub-stroke-width');
+const subStrokeVal    = document.getElementById('sub-stroke-val');
+const subAnimSel      = document.getElementById('sub-anim');
+const subSpeedRow     = document.getElementById('sub-speed-row');
+const subSpeedRange   = document.getElementById('sub-speed');
+const subSpeedVal     = document.getElementById('sub-speed-val');
+
+/* applySubStyle — применяет текущие настройки к оверлею живого превью.
+   Вызывается при каждом изменении любого параметра стиля. */
+function applySubStyle() {
+  const s  = subState.style;
+  const fn = SUBTITLE_FONTS[s.fontIndex];
+
+  /* Меняем CSS-класс на оверлее для правильной вертикальной позиции */
+  subOverlay.className = 'pos-' + s.position;
+
+  /* Применяем стиль непосредственно к span с текстом субтитра */
+  const el = subTextDisplay;
+  el.style.fontFamily          = fn.css;
+  el.style.fontWeight          = fn.weight;
+  el.style.fontSize            = s.fontSize + 'px';
+  el.style.color               = s.color;
+  /* -webkit-text-stroke — обводка символов (работает в Chrome, Safari, Firefox 95+).
+     paint-order: stroke fill — рисуем обводку ПОД заливкой, иначе она перекрывает текст */
+  el.style.webkitTextStroke    = s.strokeWidth + 'px ' + s.strokeColor;
+  el.style.paintOrder          = 'stroke fill';
+}
+
+
+/* ════════════════════════════════════════════════════════════════
+   СЕКЦИЯ 13: УПРАВЛЕНИЕ СПИСКОМ СТРОК СУБТИТРОВ
+   ════════════════════════════════════════════════════════════════ */
+
+/* Парсит строку времени в секунды.
+   Понимает форматы: "90" → 90, "1:30" → 90, "1:30.5" → 90.5 */
+function parseSubTime(str) {
+  if (!str || !str.trim()) return 0;
+  const parts = str.trim().split(':').map(Number);
+  if (parts.length === 1) return isNaN(parts[0]) ? 0 : parts[0];
+  if (parts.length === 2) return parts[0] * 60 + (parts[1] || 0);
+  return parts[0] * 3600 + parts[1] * 60 + (parts[2] || 0);
+}
+
+/* Форматирует секунды в строку "м:сс" */
+function formatSubTime(sec) {
+  if (!isFinite(sec) || sec < 0) sec = 0;
+  const m = Math.floor(sec / 60);
+  const s = (sec % 60).toFixed(1);
+  /* Убираем .0 если ровные секунды */
+  const sStr = s.endsWith('.0') ? s.slice(0, -2) : s;
+  return `${m}:${sStr.padStart(s.endsWith('.0') ? 2 : 4, '0')}`;
+}
+
+/* Экранирует HTML-спецсимволы для безопасной вставки в innerHTML */
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/* Добавляет новую строку субтитра.
+   По умолчанию начало = текущее время плеера, конец = начало + 3с */
+function addSubEntry(text, start, end) {
+  const id  = subState.nextId++;
+  const cur = state.duration > 0 ? preview.currentTime : 0;
+  const entry = {
+    id,
+    text:  text  !== undefined ? text  : '',
+    start: start !== undefined ? start : cur,
+    end:   end   !== undefined ? end   : Math.min(cur + 3, state.duration || cur + 3),
+  };
+  subState.entries.push(entry);
+  renderSubList();
+  return id;
+}
+
+/* Удаляет строку по id */
+function removeSubEntry(id) {
+  subState.entries = subState.entries.filter(e => e.id !== id);
+  renderSubList();
+}
+
+/* Перерисовывает весь список строк в DOM.
+   При каждом изменении (добавление, удаление) — вызываем заново. */
+function renderSubList() {
+  if (subState.entries.length === 0) {
+    subtitleList.innerHTML = '<div class="sub-empty-hint">Нажмите «+ Добавить» для первой строки</div>';
+    return;
+  }
+  subtitleList.innerHTML = '';
+
+  subState.entries.forEach(entry => {
+    const row = document.createElement('div');
+    row.className  = 'sub-entry';
+    row.dataset.id = entry.id;
+
+    row.innerHTML = `
+      <textarea class="sub-text-input" placeholder="Текст субтитра…" rows="2">${escapeHtml(entry.text)}</textarea>
+      <div class="sub-time-row">
+        <input type="text" class="sub-time-input sub-start"
+               value="${formatSubTime(entry.start)}" placeholder="0:00" title="Начало (м:сс)">
+        <span class="sub-time-arrow">→</span>
+        <input type="text" class="sub-time-input sub-end"
+               value="${formatSubTime(entry.end)}"   placeholder="0:05" title="Конец (м:сс)">
+        <button class="sub-btn-now" type="button" title="Вставить текущее время плеера">⏱ сейчас</button>
+        <button class="sub-delete"  type="button" title="Удалить строку">✕</button>
+      </div>`;
+
+    /* Обновляем текст в объекте при вводе */
+    row.querySelector('.sub-text-input').addEventListener('input', e => {
+      entry.text = e.target.value;
+    });
+
+    /* Парсим время начала при потере фокуса */
+    row.querySelector('.sub-start').addEventListener('change', e => {
+      entry.start = parseSubTime(e.target.value);
+      e.target.value = formatSubTime(entry.start);
+    });
+
+    /* Парсим время конца */
+    row.querySelector('.sub-end').addEventListener('change', e => {
+      entry.end = parseSubTime(e.target.value);
+      e.target.value = formatSubTime(entry.end);
+    });
+
+    /* Кнопка «сейчас» — вставляет текущее время плеера.
+       Если start уже задан — устанавливает end; иначе — start */
+    row.querySelector('.sub-btn-now').addEventListener('click', () => {
+      const t = preview.currentTime;
+      if (entry.start === 0 || t <= entry.start) {
+        entry.start = t;
+        entry.end   = Math.min(t + 3, state.duration || t + 3);
+      } else {
+        entry.end = t;
+      }
+      row.querySelector('.sub-start').value = formatSubTime(entry.start);
+      row.querySelector('.sub-end').value   = formatSubTime(entry.end);
+    });
+
+    /* Кнопка удаления */
+    row.querySelector('.sub-delete').addEventListener('click', () => removeSubEntry(entry.id));
+
+    subtitleList.appendChild(row);
+  });
+}
+
+
+/* ════════════════════════════════════════════════════════════════
+   СЕКЦИЯ 14: ЖИВОЕ ПРЕВЬЮ СУБТИТРОВ В ПЛЕЕРЕ
+
+   Слушаем событие timeupdate (срабатывает ~4–15 раз/сек при воспроизведении).
+   Определяем активный субтитр и показываем его в оверлее с анимацией.
+   ════════════════════════════════════════════════════════════════ */
+
+let lastActiveSubId  = null;  /* id последнего показанного субтитра */
+let subAnimTimer     = null;  /* handle setTimeout для анимации */
+let subAnimUnits     = [];    /* массив символов/слов для анимации */
+let subAnimIndex     = 0;     /* текущая позиция в анимации */
+
+/* Вызывается видеоплеером при каждом обновлении currentTime */
+function updateSubtitlePreview() {
+  const t = preview.currentTime;
+  /* Ищем первый субтитр, активный в момент t */
+  const active = subState.entries.find(e => t >= e.start && t < e.end);
+
+  if (!active) {
+    if (lastActiveSubId !== null) {
+      subTextDisplay.textContent = '';
+      lastActiveSubId = null;
+      clearTimeout(subAnimTimer);
+    }
+    return;
+  }
+
+  /* Тот же субтитр — не перезапускаем анимацию */
+  if (active.id === lastActiveSubId) return;
+
+  /* Новый субтитр: перезапускаем */
+  lastActiveSubId = active.id;
+  clearTimeout(subAnimTimer);
+  applySubStyle();
+  subTextDisplay.textContent = '';
+  startSubAnimation(active.text);
+}
+
+/* Запускает анимацию появления текста субтитра */
+function startSubAnimation(text) {
+  const anim  = subState.style.animation;
+  const speed = subState.style.animSpeed;
+
+  if (anim === 'instant') {
+    subTextDisplay.textContent = text;
+    return;
+  }
+
+  /* Делим текст на единицы: символы или слова.
+     [...text] правильно делит Unicode (кириллица, emoji) на кодовые точки */
+  subAnimUnits = anim === 'letter' ? [...text] : text.split(' ');
+  subAnimIndex = 0;
+  subTextDisplay.textContent = '';
+
+  /* Рекурсивно открываем по одной единице через setTimeout */
+  (function reveal() {
+    subAnimIndex++;
+    subTextDisplay.textContent = anim === 'letter'
+      ? subAnimUnits.slice(0, subAnimIndex).join('')
+      : subAnimUnits.slice(0, subAnimIndex).join(' ');
+    if (subAnimIndex < subAnimUnits.length) {
+      subAnimTimer = setTimeout(reveal, speed);
+    }
+  })();
+}
+
+/* Слушаем timeupdate плеера */
+preview.addEventListener('timeupdate', updateSubtitlePreview);
+
+/* При перемотке — сбрасываем lastActiveSubId, чтобы анимация перезапустилась */
+preview.addEventListener('seeked', () => { lastActiveSubId = null; });
+
+
+
+/* ════════════════════════════════════════════════════════════════
+   СЕКЦИЯ 17: СОБЫТИЯ ПАНЕЛИ СУБТИТРОВ
+   ════════════════════════════════════════════════════════════════ */
+
+/* Кнопка «Субтитры ▾» — раскрыть/свернуть панель */
+btnSubToggle.addEventListener('click', () => {
+  const show = subtitleSection.classList.toggle('visible');
+  btnSubToggle.classList.toggle('active', show);
+});
+
+/* Кнопка «+ Добавить» */
+btnAddSub.addEventListener('click', () => {
+  addSubEntry();
+  /* Прокручиваем список вниз до только что добавленной строки */
+  subtitleList.scrollTop = subtitleList.scrollHeight;
+});
+
+/* Шрифт */
+subFontSel.addEventListener('change', () => {
+  subState.style.fontIndex = parseInt(subFontSel.value, 10);
+  applySubStyle();
+});
+
+/* Размер */
+subSizeRange.addEventListener('input', () => {
+  subState.style.fontSize = parseInt(subSizeRange.value, 10);
+  subSizeVal.textContent  = subState.style.fontSize;
+  applySubStyle();
+});
+
+/* Цвет текста */
+subColorInput.addEventListener('input', () => {
+  subState.style.color = subColorInput.value;
+  applySubStyle();
+});
+
+/* Цвет обводки */
+subStrokeColor.addEventListener('input', () => {
+  subState.style.strokeColor = subStrokeColor.value;
+  applySubStyle();
+});
+
+/* Толщина обводки */
+subStrokeRange.addEventListener('input', () => {
+  subState.style.strokeWidth = parseInt(subStrokeRange.value, 10);
+  subStrokeVal.textContent   = subState.style.strokeWidth;
+  applySubStyle();
+});
+
+/* Кнопки позиции (три: Сверху / Снизу / Центр) */
+document.querySelectorAll('.sub-pos-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.sub-pos-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    subState.style.position = btn.dataset.pos;
+    applySubStyle();
+  });
+});
+
+/* Тип анимации: показываем/скрываем настройку скорости */
+subAnimSel.addEventListener('change', () => {
+  subState.style.animation = subAnimSel.value;
+  subSpeedRow.classList.toggle('visible', subAnimSel.value !== 'instant');
+});
+
+/* Скорость анимации */
+subSpeedRange.addEventListener('input', () => {
+  subState.style.animSpeed = parseInt(subSpeedRange.value, 10);
+  subSpeedVal.textContent  = subState.style.animSpeed;
+});
+
+
+/* ════════════════════════════════════════════════════════════════
+   СЕКЦИЯ 18: АВТОМАТИЧЕСКОЕ РАСПОЗНАВАНИЕ РЕЧИ (OpenAI Whisper)
+
+   Поток работы (новый — через локальный сервер):
+   ┌────────────────────────────────────────────────────────────┐
+   │ 1. Проверяем API-ключ (минимальная валидация)              │
+   │ 2. Отправляем POST /extract-audio на локальный сервер      │
+   │    → сервер вырезает аудио настоящим ffmpeg → возвращает   │
+   │      mp3 как тело ответа                                   │
+   │ 3. Получаем аудио как Blob                                 │
+   │ 4. Отправляем Blob НАПРЯМУЮ на api.openai.com/v1/audio/…   │
+   │    с API-ключом пользователя (ключ минует наш сервер!)     │
+   │ 5. Парсим response_format=verbose_json (поле segments)     │
+   │ 6. Каждый сегмент = одна строка субтитра                   │
+   └────────────────────────────────────────────────────────────┘
+
+   БЕЗОПАСНОСТЬ: API-ключ НЕ отправляется на наш локальный сервер.
+   Шаги 1–3 — без ключа. Ключ уходит только на api.openai.com (HTTPS).
+   Это сохраняет прежнюю гарантию: ключ → только OpenAI.
+   ════════════════════════════════════════════════════════════════ */
+
+/* DOM-ссылки на элементы секции Whisper */
+const whisperKeyInput  = document.getElementById('whisper-api-key');
+const btnWhisper       = document.getElementById('btn-whisper');
+const whisperStatusEl  = document.getElementById('whisper-status');
+const whisperStatusTxt = document.getElementById('whisper-status-text');
+const whisperResultEl  = document.getElementById('whisper-result');
+
+function setWhisperStatus(text) {
+  whisperStatusEl.style.display = 'flex';
+  whisperStatusTxt.textContent  = text;
+  whisperResultEl.style.display = 'none';
+}
+
+function setWhisperResult(text, isError) {
+  whisperStatusEl.style.display = 'none';
+  whisperResultEl.style.display = 'block';
+  whisperResultEl.className     = isError ? 'whisper-error-text' : 'whisper-success';
+  whisperResultEl.textContent   = (isError ? '✗ ' : '✓ ') + text;
+}
+
+function clearWhisperStatus() {
+  whisperStatusEl.style.display = 'none';
+  whisperResultEl.style.display = 'none';
+  whisperResultEl.className     = '';
+}
+
+function pluralRows(n) {
+  const mod10  = n % 10;
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 19) return 'строк';
+  if (mod10 === 1)                   return 'строка';
+  if (mod10 >= 2 && mod10 <= 4)     return 'строки';
+  return 'строк';
+}
+
+async function transcribeWithWhisper() {
+  const apiKey = whisperKeyInput.value.trim();
+
+  if (!apiKey) {
+    setWhisperResult('Введите API-ключ OpenAI в поле выше.', true);
+    return;
+  }
+  if (!apiKey.startsWith('sk-')) {
+    setWhisperResult(
+      'API-ключ должен начинаться с «sk-». Проверьте ключ в личном кабинете platform.openai.com',
+      true
+    );
+    return;
+  }
+  if (!state.uploadReady || !state.fileId) {
+    setWhisperResult('Сначала дождитесь загрузки видеофайла на сервер.', true);
+    return;
+  }
+
+  const fragStart = state.startTime;
+  const fragEnd   = state.endTime;
+  const fragDur   = fragEnd - fragStart;
+  const fragLabel = formatTime(fragStart) + ' → ' + formatTime(fragEnd);
+
+  if (fragDur <= 0) {
+    setWhisperResult('Выбранный фрагмент пустой. Передвиньте ползунки на таймлайне.', true);
+    return;
+  }
+
+  btnWhisper.disabled = true;
+
+  try {
+
+    /* ── Шаг 1: Сервер извлекает аудио фрагмента ──
+       POST /extract-audio → настоящий ffmpeg вырезает аудио → возвращает mp3.
+       API-ключ НЕ передаём серверу — он уходит только на api.openai.com ниже. */
+    setWhisperStatus('Извлечение аудио фрагмента ' + fragLabel + '…');
+
+    const audioResp = await fetch('/extract-audio', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fileId:    state.fileId,
+        startTime: fragStart,
+        endTime:   fragEnd,
+      }),
+    });
+
+    if (!audioResp.ok) {
+      const errText = await audioResp.text();
+      throw new Error('Не удалось извлечь аудио: ' + errText);
+    }
+
+    const audioBlob = await audioResp.blob();
+    const fileSizeMb = (audioBlob.size / 1024 / 1024).toFixed(1);
+    console.log('[whisper] Аудио получено:', audioBlob.size, 'байт');
+
+    /* ── Шаг 2: Отправляем аудио напрямую на OpenAI Whisper API ──
+       Ключ используется только здесь — не попадает на наш сервер. */
+    setWhisperStatus('Распознаю ' + fragLabel + ' (' + fileSizeMb + ' МБ)…');
+
+    const form = new FormData();
+    form.append('file',                      audioBlob, 'audio.mp3');
+    form.append('model',                     'whisper-1');
+    form.append('response_format',           'verbose_json');
+    form.append('timestamp_granularities[]', 'segment');
+
+    const whisperAbort     = new AbortController();
+    const whisperTimeoutId = setTimeout(() => whisperAbort.abort(), 120_000);
+
+    let resp;
+    try {
+      resp = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+        method:  'POST',
+        headers: { 'Authorization': 'Bearer ' + apiKey },
+        body:    form,
+        signal:  whisperAbort.signal,
+      });
+    } catch (fetchErr) {
+      clearTimeout(whisperTimeoutId);
+      if (fetchErr.name === 'AbortError') {
+        throw new Error(
+          'Запрос к Whisper API не получил ответа за 2 минуты. ' +
+          'Проверьте интернет-соединение и повторите попытку.'
+        );
+      }
+      throw new Error(
+        'Не удалось подключиться к Whisper API. ' +
+        'Проверьте интернет-соединение. Подробнее: ' + fetchErr.message
+      );
+    }
+    clearTimeout(whisperTimeoutId);
+
+    if (!resp.ok) {
+      let apiMsg = 'Ошибка HTTP ' + resp.status;
+      try {
+        const errJson = await resp.json();
+        if (errJson?.error?.message) apiMsg = errJson.error.message;
+      } catch(_) {}
+      if (resp.status === 401) throw new Error('Неверный API-ключ. Проверьте ключ в личном кабинете platform.openai.com');
+      if (resp.status === 429) throw new Error('Превышен лимит запросов или недостаточно средств на счету OpenAI. Проверьте баланс на platform.openai.com/usage');
+      if (resp.status === 413) throw new Error('Файл слишком большой для Whisper API (лимит 25 МБ). Выберите более короткий фрагмент.');
+      throw new Error(apiMsg);
+    }
+
+    /* ── Шаг 3: Парсим ответ и добавляем субтитры ── */
+    setWhisperStatus('Обработка результата…');
+    const data     = await resp.json();
+    const segments = data.segments || [];
+
+    if (segments.length === 0) {
+      throw new Error('Речь не обнаружена. Убедитесь, что в выбранном фрагменте есть голос.');
+    }
+
+    /* Тайминги Whisper отсчитываются от 0 (начала переданного аудио).
+       Прибавляем fragStart — переводим в абсолютное время видео. */
+    let added = 0;
+    segments.forEach(seg => {
+      const text = (seg.text || '').trim();
+      if (!text) return;
+      addSubEntry(text, fragStart + seg.start, fragStart + seg.end);
+      added++;
+    });
+
+    if (!subtitleSection.classList.contains('visible')) {
+      subtitleSection.classList.add('visible');
+      btnSubToggle.classList.add('active');
+    }
+    subtitleList.scrollTop = 0;
+
+    setWhisperResult(
+      'Распознано ' + added + ' ' + pluralRows(added) + ' субтитров для фрагмента ' + fragLabel + '. ' +
+      'Можно редактировать текст и время вручную.',
+      false
+    );
+
+  } catch (err) {
+    console.error('[whisper]', err);
+    setWhisperResult(err.message || String(err), true);
+  } finally {
+    btnWhisper.disabled = false;
+  }
+}
+
+/* Кнопка «Распознать речь» */
+btnWhisper.addEventListener('click', transcribeWithWhisper);
+
+/* При вводе нового ключа — убираем старые сообщения об ошибке */
+whisperKeyInput.addEventListener('input', () => {
+  if (whisperResultEl.classList.contains('whisper-error-text')) {
+    clearWhisperStatus();
+  }
+});
+
+</script>
+</body>
+</html>
